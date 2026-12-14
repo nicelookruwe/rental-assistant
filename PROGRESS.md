@@ -50,7 +50,8 @@
 | Изоляция данных | ✅ | `user_id` в каждом запросе, чужие объекты → 404 |
 
 Проверки: `go vet`, `go test ./...`, `gofmt`, frontend `tsc --noEmit` + build (CI в
-`.github/workflows/ci.yml`). Сквозной smoke-тест API — 43 проверки, пройден.
+`.github/workflows/ci.yml`). Сквозной smoke-тест API — 43 проверки, пройден; отдельный
+currency-smoke (RUB + USD, `by_currency`, `monthly`) — 13 проверок, пройден.
 
 ---
 
@@ -84,8 +85,11 @@
 
 ## 5. Git-состояние
 
-- Ветка: `stage-4a-sections` (последний коммит `5322077`).
-- Неотслеживаемые (нужно решение, коммитить ли): `SPEC.md`, `SPEC_1.md`, `.agents/`.
+- Ветка: `stage-4a-sections` (последний коммит — `Docs: mark property name and currency as done`, ahead of origin).
+- Неотслеживаемые (нужно решение, коммитить ли): `SPEC.md`, `SPEC_1.md`, `.agents/`,
+  `frontend/BuildingScene.jsx`, `frontend/building.glb`, `frontend/databases.html`, `frontend/preview.html`.
+- Миграция `0002_property_name_currency` применена на локальной тестовой БД; на хостинге
+  применится автоматически при старте API (`RUN_MIGRATIONS=true`).
 
 ---
 
