@@ -36,6 +36,7 @@ type Payment struct {
 	ID              string    `json:"id"`
 	ContractID      string    `json:"contract_id"`
 	PropertyAddress string    `json:"property_address"`
+	Currency        string    `json:"currency"`
 	TenantName      string    `json:"tenant_name"`
 	Amount          float64   `json:"amount"`
 	PaymentDate     string    `json:"payment_date"`

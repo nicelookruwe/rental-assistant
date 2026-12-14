@@ -23,7 +23,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: po
 
 const selectColumns = `
 	c.id, c.property_id, c.tenant_id,
-	p.address, t.name,
+	p.address, p.currency, t.name,
 	to_char(c.start_date, 'YYYY-MM-DD'), to_char(c.end_date, 'YYYY-MM-DD'),
 	c.rent_amount, c.deposit, c.status, c.created_at, c.updated_at`
 
@@ -34,7 +34,7 @@ const fromJoin = `
 
 func scanContract(row pgx.Row) (Contract, error) {
 	var c Contract
-	err := row.Scan(&c.ID, &c.PropertyID, &c.TenantID, &c.PropertyAddress, &c.TenantName,
+	err := row.Scan(&c.ID, &c.PropertyID, &c.TenantID, &c.PropertyAddress, &c.Currency, &c.TenantName,
 		&c.StartDate, &c.EndDate, &c.RentAmount, &c.Deposit, &c.Status, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }

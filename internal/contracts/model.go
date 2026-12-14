@@ -26,6 +26,7 @@ type Contract struct {
 	PropertyID      string    `json:"property_id"`
 	TenantID        string    `json:"tenant_id"`
 	PropertyAddress string    `json:"property_address"`
+	Currency        string    `json:"currency"`
 	TenantName      string    `json:"tenant_name"`
 	StartDate       string    `json:"start_date"`
 	EndDate         string    `json:"end_date"`

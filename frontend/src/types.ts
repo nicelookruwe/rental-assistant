@@ -10,10 +10,14 @@ export interface AuthResult {
   expires_at: string;
 }
 
+export type Currency = 'RUB' | 'USD' | 'EUR';
+
 export interface Property {
   id: string;
   address: string;
+  name: string;
   area: number;
+  currency: Currency;
   description: string;
   created_at: string;
   updated_at: string;
@@ -21,7 +25,9 @@ export interface Property {
 
 export interface PropertyInput {
   address: string;
+  name: string;
   area: number;
+  currency: Currency;
   description: string;
 }
 
@@ -47,6 +53,7 @@ export interface Contract {
   property_id: string;
   tenant_id: string;
   property_address: string;
+  currency: Currency;
   tenant_name: string;
   start_date: string;
   end_date: string;
@@ -74,6 +81,7 @@ export interface Payment {
   id: string;
   contract_id: string;
   property_address: string;
+  currency: Currency;
   tenant_name: string;
   amount: number;
   payment_date: string;
@@ -137,8 +145,17 @@ export interface Notification {
 
 export interface MonthPoint {
   month: string;
+  currency: Currency;
   income: number;
   expenses: number;
+}
+
+export interface CurrencyMoney {
+  currency: Currency;
+  month_income: number;
+  month_expenses: number;
+  month_profit: number;
+  overdue_amount: number;
 }
 
 export interface Summary {
@@ -151,6 +168,7 @@ export interface Summary {
   month_expenses: number;
   month_profit: number;
   overdue_amount: number;
+  by_currency: CurrencyMoney[];
   upcoming_payments: Payment[];
   overdue_payments: Payment[];
   recent_operations: Payment[];

@@ -6,9 +6,10 @@ import (
 	"github.com/ailina/rental-assistant/internal/payments"
 )
 
-// MonthPoint — доход и расходы за календарный месяц.
+// MonthPoint — доход и расходы за календарный месяц в одной валюте.
 type MonthPoint struct {
 	Month    string  `json:"month"` // ГГГГ-ММ
+	Currency string  `json:"currency"`
 	Income   float64 `json:"income"`
 	Expenses float64 `json:"expenses"`
 }
@@ -24,6 +25,18 @@ type Counters struct {
 
 // Money — суммы за период.
 type Money struct {
+	MonthIncome   float64 `json:"month_income"`
+	MonthExpenses float64 `json:"month_expenses"`
+	MonthProfit   float64 `json:"month_profit"`
+	OverdueAmount float64 `json:"overdue_amount"`
+	// ByCurrency — те же суммы в разрезе валюты квартир. Нужен, потому что
+	// складывать суммы в разных валютах без курса нельзя.
+	ByCurrency []CurrencyMoney `json:"by_currency"`
+}
+
+// CurrencyMoney — суммы за период в одной валюте.
+type CurrencyMoney struct {
+	Currency      string  `json:"currency"`
 	MonthIncome   float64 `json:"month_income"`
 	MonthExpenses float64 `json:"month_expenses"`
 	MonthProfit   float64 `json:"month_profit"`

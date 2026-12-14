@@ -24,7 +24,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: po
 
 // base — выборка платежей пользователя с вычисленным (актуальным) статусом.
 const base = `
-	SELECT pay.id, pay.contract_id, p.address, t.name, pay.amount,
+	SELECT pay.id, pay.contract_id, p.address, p.currency, t.name, pay.amount,
 	       to_char(pay.payment_date, 'YYYY-MM-DD') AS payment_date,
 	       CASE WHEN pay.status = 'pending' AND pay.payment_date < CURRENT_DATE
 	            THEN 'overdue' ELSE pay.status END AS effective_status,
@@ -42,7 +42,7 @@ const notSettled = `
 
 func scan(row pgx.Row) (Payment, error) {
 	var pay Payment
-	err := row.Scan(&pay.ID, &pay.ContractID, &pay.PropertyAddress, &pay.TenantName, &pay.Amount,
+	err := row.Scan(&pay.ID, &pay.ContractID, &pay.PropertyAddress, &pay.Currency, &pay.TenantName, &pay.Amount,
 		&pay.PaymentDate, &pay.Status, &pay.Type, &pay.Description, &pay.ParentID, &pay.CreatedAt)
 	return pay, err
 }
