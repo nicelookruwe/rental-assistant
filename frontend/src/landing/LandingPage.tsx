@@ -13,9 +13,10 @@ import '@fontsource/manrope/latin-700.css';
 import '@fontsource/manrope/cyrillic-800.css';
 import '@fontsource/manrope/latin-800.css';
 import Styleguide from './Styleguide';
-import { LpHeading, LpSection } from './ui';
+import { LpSection } from './ui';
 import '../styles/landing/landing.css';
 import { HeroSection } from './sections/HeroSection';
+import { DemoSection } from './sections/DemoSection';
 import { ProblemSection } from './sections/ProblemSection';
 import { FeaturesSection } from './sections/FeaturesSection';
 import { HowItWorksSection } from './sections/HowItWorksSection';
@@ -72,16 +73,10 @@ function LandingHome() {
       <HeroSection />
       <ProblemSection />
       <FeaturesSection />
+      <DemoSection />
       <HowItWorksSection />
       <FaqSection />
       <FinalCtaSection />
-
-      <LpSection id="lp-demo" className="lp-demo-placeholder">
-        <LpHeading eyebrow="Демо">
-          Пространство для следующего этапа
-        </LpHeading>
-        <p>Здесь появится подробный интерактивный walkthrough продукта.</p>
-      </LpSection>
 
       <LpSection className="lp-footer">
         Rental Assistant · Управление арендой без лишнего шума
