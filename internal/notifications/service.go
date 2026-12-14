@@ -15,7 +15,7 @@ import (
 // Окна генерации напоминаний.
 const (
 	PaymentWindowDays  = 7
-	ContractWindowDays = 30
+	ContractWindowDays = 15
 )
 
 // DateLayout — формат дат, в котором модули отдают даты в API.

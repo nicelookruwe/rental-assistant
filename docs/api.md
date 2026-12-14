@@ -278,7 +278,7 @@ curl -X POST http://localhost:8080/api/documents -H "Authorization: Bearer $TOKE
 | `POST /api/notifications/{id}/read` | — | `200` объект со `status: read` | `404` |
 
 Генерация создаёт напоминания о платежах со сроком в ближайшие 7 дней и договорах, истекающих
-в ближайшие 30 дней. Повторный вызов дублей не создаёт (`dedupe_key` = `payment:<id>` /
+в ближайшие 15 дней. Повторный вызов дублей не создаёт (`dedupe_key` = `payment:<id>` /
 `contract:<id>`), поэтому `created: 0` — нормальный ответ.
 
 ---
