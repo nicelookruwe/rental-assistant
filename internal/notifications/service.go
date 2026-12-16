@@ -3,13 +3,12 @@ package notifications
 import (
 	"context"
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/ailina/rental-assistant/internal/contracts"
 	"github.com/ailina/rental-assistant/internal/payments"
+	moneyvalue "github.com/ailina/rental-assistant/pkg/money"
 )
 
 // Окна генерации напоминаний.
@@ -112,7 +111,7 @@ func PaymentMessage(p payments.Payment) string {
 	if p.TenantName != "" {
 		who = who + ", " + p.TenantName
 	}
-	return fmt.Sprintf("%s %s ₽ по объекту «%s» ожидается %s", kind, money(p.Amount), who, p.PaymentDate)
+	return fmt.Sprintf("%s %s ₽ по объекту «%s» ожидается %s", kind, formatMoney(p.Amount), who, p.PaymentDate)
 }
 
 // ContractMessage — текст напоминания об окончании договора.
@@ -121,20 +120,14 @@ func ContractMessage(c contracts.Contract) string {
 		c.PropertyAddress, c.TenantName, c.EndDate)
 }
 
-func money(v float64) string {
-	neg := v < 0
+func formatMoney(v moneyvalue.Amount) string {
+	s := v.String()
+	neg := strings.HasPrefix(s, "-")
 	if neg {
-		v = -v
+		s = strings.TrimPrefix(s, "-")
 	}
-
-	whole := int64(v)
-	kopecks := int64(math.Round((v - float64(whole)) * 100))
-	if kopecks == 100 {
-		whole++
-		kopecks = 0
-	}
-
-	digits := strconv.FormatInt(whole, 10)
+	parts := strings.SplitN(s, ".", 2)
+	digits := parts[0]
 	var b strings.Builder
 	for i, d := range digits {
 		if i > 0 && (len(digits)-i)%3 == 0 {
@@ -142,8 +135,11 @@ func money(v float64) string {
 		}
 		b.WriteRune(d)
 	}
-
-	out := b.String() + "," + fmt.Sprintf("%02d", kopecks)
+	kopecks := "00"
+	if len(parts) == 2 {
+		kopecks = parts[1]
+	}
+	out := b.String() + "," + kopecks
 	if neg {
 		return "−" + out
 	}

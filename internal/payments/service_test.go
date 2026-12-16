@@ -84,8 +84,8 @@ func TestCreateFillsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if created.Status != StatusPaid {
-		t.Fatalf("статус = %q, ожидался %q", created.Status, StatusPaid)
+	if created.Status != StatusPending {
+		t.Fatalf("статус = %q, ожидался %q", created.Status, StatusPending)
 	}
 }
 

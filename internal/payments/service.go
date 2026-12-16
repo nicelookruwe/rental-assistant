@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/ailina/rental-assistant/pkg/apperr"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 type store interface {
@@ -57,9 +58,9 @@ func (s *Service) PendingSoon(ctx context.Context, userID string, days int) ([]P
 
 // Settlement — данные для фиксации оплаты планируемого платежа.
 type Settlement struct {
-	PaymentDate string   `json:"payment_date"`
-	Amount      *float64 `json:"amount"`
-	Description string   `json:"description"`
+	PaymentDate string        `json:"payment_date"`
+	Amount      *money.Amount `json:"amount"`
+	Description string        `json:"description"`
 }
 
 // Settle фиксирует оплату, создавая новую запись журнала и не меняя исходную:

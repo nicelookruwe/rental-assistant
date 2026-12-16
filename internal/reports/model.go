@@ -4,14 +4,15 @@ package reports
 import (
 	"github.com/ailina/rental-assistant/internal/contracts"
 	"github.com/ailina/rental-assistant/internal/payments"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 // MonthPoint — доход и расходы за календарный месяц в одной валюте.
 type MonthPoint struct {
-	Month    string  `json:"month"` // ГГГГ-ММ
-	Currency string  `json:"currency"`
-	Income   float64 `json:"income"`
-	Expenses float64 `json:"expenses"`
+	Month    string       `json:"month"` // ГГГГ-ММ
+	Currency string       `json:"currency"`
+	Income   money.Amount `json:"income"`
+	Expenses money.Amount `json:"expenses"`
 }
 
 // Counters — количественные показатели портфеля.
@@ -25,10 +26,10 @@ type Counters struct {
 
 // Money — суммы за период.
 type Money struct {
-	MonthIncome   float64 `json:"month_income"`
-	MonthExpenses float64 `json:"month_expenses"`
-	MonthProfit   float64 `json:"month_profit"`
-	OverdueAmount float64 `json:"overdue_amount"`
+	MonthIncome   money.Amount `json:"month_income"`
+	MonthExpenses money.Amount `json:"month_expenses"`
+	MonthProfit   money.Amount `json:"month_profit"`
+	OverdueAmount money.Amount `json:"overdue_amount"`
 	// ByCurrency — те же суммы в разрезе валюты квартир. Нужен, потому что
 	// складывать суммы в разных валютах без курса нельзя.
 	ByCurrency []CurrencyMoney `json:"by_currency"`
@@ -36,11 +37,11 @@ type Money struct {
 
 // CurrencyMoney — суммы за период в одной валюте.
 type CurrencyMoney struct {
-	Currency      string  `json:"currency"`
-	MonthIncome   float64 `json:"month_income"`
-	MonthExpenses float64 `json:"month_expenses"`
-	MonthProfit   float64 `json:"month_profit"`
-	OverdueAmount float64 `json:"overdue_amount"`
+	Currency      string       `json:"currency"`
+	MonthIncome   money.Amount `json:"month_income"`
+	MonthExpenses money.Amount `json:"month_expenses"`
+	MonthProfit   money.Amount `json:"month_profit"`
+	OverdueAmount money.Amount `json:"overdue_amount"`
 }
 
 // Summary — то, что показывает главный экран.

@@ -22,6 +22,13 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, r, err)
 		return
 	}
+	// Список уведомлений — основной путь, которым пользуется интерфейс.
+	// Поэтому актуальные напоминания создаются автоматически; Generate
+	// идемпотентен и не создаёт дубликатов.
+	if _, err := h.svc.Generate(r.Context(), userID); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
 	items, err := h.svc.List(r.Context(), userID, r.URL.Query().Get("status"))
 	if err != nil {
 		httpx.Fail(w, r, err)

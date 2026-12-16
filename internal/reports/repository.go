@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ailina/rental-assistant/internal/payments"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 // Repository — агрегаты по данным пользователя.
@@ -67,7 +68,7 @@ func (r *Repository) MonthMoney(ctx context.Context, userID string) (Money, erro
 }
 
 // OverdueTotal суммирует неоплаченные платежи с прошедшей датой.
-func (r *Repository) OverdueTotal(ctx context.Context, userID string) (amount float64, count int, err error) {
+func (r *Repository) OverdueTotal(ctx context.Context, userID string) (amount money.Amount, count int, err error) {
 	const q = `
 		SELECT COALESCE(SUM(pm.amount), 0), count(*)
 		FROM payments pm

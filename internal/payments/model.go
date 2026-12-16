@@ -7,6 +7,7 @@ import (
 
 	"github.com/ailina/rental-assistant/pkg/apperr"
 	"github.com/ailina/rental-assistant/pkg/ids"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 // Типы платежей.
@@ -33,28 +34,28 @@ const DateLayout = "2006-01-02"
 // Поле Status приходит из БД уже «вычисленным»: планируемый платёж с прошедшей
 // датой отдаётся как overdue, но сама строка не перезаписывается.
 type Payment struct {
-	ID              string    `json:"id"`
-	ContractID      string    `json:"contract_id"`
-	PropertyAddress string    `json:"property_address"`
-	Currency        string    `json:"currency"`
-	TenantName      string    `json:"tenant_name"`
-	Amount          float64   `json:"amount"`
-	PaymentDate     string    `json:"payment_date"`
-	Type            string    `json:"type"`
-	Status          string    `json:"status"`
-	Description     string    `json:"description"`
-	ParentID        *string   `json:"parent_id,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID              string       `json:"id"`
+	ContractID      string       `json:"contract_id"`
+	PropertyAddress string       `json:"property_address"`
+	Currency        string       `json:"currency"`
+	TenantName      string       `json:"tenant_name"`
+	Amount          money.Amount `json:"amount"`
+	PaymentDate     string       `json:"payment_date"`
+	Type            string       `json:"type"`
+	Status          string       `json:"status"`
+	Description     string       `json:"description"`
+	ParentID        *string      `json:"parent_id,omitempty"`
+	CreatedAt       time.Time    `json:"created_at"`
 }
 
 // Input — новая запись журнала.
 type Input struct {
-	ContractID  string  `json:"contract_id"`
-	Amount      float64 `json:"amount"`
-	PaymentDate string  `json:"payment_date"`
-	Type        string  `json:"type"`
-	Status      string  `json:"status"`
-	Description string  `json:"description"`
+	ContractID  string       `json:"contract_id"`
+	Amount      money.Amount `json:"amount"`
+	PaymentDate string       `json:"payment_date"`
+	Type        string       `json:"type"`
+	Status      string       `json:"status"`
+	Description string       `json:"description"`
 }
 
 // Normalize чистит строки и подставляет значения по умолчанию.
@@ -65,7 +66,9 @@ func (in *Input) Normalize() {
 	in.Status = strings.ToLower(strings.TrimSpace(in.Status))
 	in.Description = strings.TrimSpace(in.Description)
 	if in.Status == "" {
-		in.Status = StatusPaid
+		// Новый платёж без явно указанного статуса — это планируемый платёж.
+		// Факт оплаты создаётся отдельно через settle.
+		in.Status = StatusPending
 	}
 }
 

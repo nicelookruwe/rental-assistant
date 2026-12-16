@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/ailina/rental-assistant/internal/auth"
 	"github.com/ailina/rental-assistant/internal/contracts"
@@ -50,8 +51,9 @@ func NewRouter(opts Options) http.Handler {
 	})
 
 	// Публичные маршруты.
-	mux.HandleFunc("POST /api/auth/register", h.Auth.Register)
-	mux.HandleFunc("POST /api/auth/login", h.Auth.Login)
+	authLimiter := auth.NewRateLimiter(10, time.Minute)
+	mux.Handle("POST /api/auth/register", authLimiter.Handler(http.HandlerFunc(h.Auth.Register)))
+	mux.Handle("POST /api/auth/login", authLimiter.Handler(http.HandlerFunc(h.Auth.Login)))
 
 	// Маршруты, требующие JWT.
 	protected := http.NewServeMux()

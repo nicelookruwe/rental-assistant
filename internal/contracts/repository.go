@@ -121,12 +121,17 @@ func (r *Repository) Update(ctx context.Context, userID, id string, in Input) (C
 		  AND EXISTS (SELECT 1 FROM properties p WHERE p.id = c.property_id AND p.user_id = $2)
 		  AND EXISTS (SELECT 1 FROM properties p WHERE p.id = $3 AND p.user_id = $2)
 		  AND EXISTS (SELECT 1 FROM tenants t WHERE t.id = $4 AND t.user_id = $2)
+		  AND NOT EXISTS (SELECT 1 FROM payments pay WHERE pay.contract_id = c.id)
 		RETURNING c.id`
 	var updated string
 	err := r.pool.QueryRow(ctx, q, id, userID, in.PropertyID, in.TenantID, in.StartDate,
 		in.EndDate, in.RentAmount, in.Deposit, in.Status).Scan(&updated)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Contract{}, apperr.NotFound("договор")
+		// Различаем отсутствующий/чужой договор и договор с финансовой историей.
+		if _, getErr := r.Get(ctx, userID, id); getErr != nil {
+			return Contract{}, getErr
+		}
+		return Contract{}, apperr.Conflict("договор с платежами нельзя изменять")
 	}
 	if err != nil {
 		return Contract{}, fmt.Errorf("contracts.Update: %w", err)

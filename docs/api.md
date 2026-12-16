@@ -288,6 +288,9 @@ curl -X POST http://localhost:8080/api/documents -H "Authorization: Bearer $TOKE
 в ближайшие 15 дней. Повторный вызов дублей не создаёт (`dedupe_key` = `payment:<id>` /
 `contract:<id>`), поэтому `created: 0` — нормальный ответ.
 
+`GET /api/notifications` также запускает идемпотентную генерацию перед чтением списка, поэтому
+интерфейсу не требуется отдельно вызывать `/generate`.
+
 ---
 
 ## 9. Отчёты
