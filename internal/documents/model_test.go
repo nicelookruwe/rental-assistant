@@ -2,7 +2,9 @@ package documents
 
 import (
 	"bytes"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestValidateFileAcceptsMatchingSafeFormats(t *testing.T) {
@@ -45,5 +47,34 @@ func TestValidateFileRejectsExecutableOrMismatchedContent(t *testing.T) {
 				t.Fatal("небезопасный или несоответствующий файл принят")
 			}
 		})
+	}
+}
+
+func TestSafeFileNameRemovesPathsAndUnsafeCharacters(t *testing.T) {
+	tests := []struct {
+		name string
+		want string
+	}{
+		{"../../contracts/lease.pdf", "lease.pdf"},
+		{`..\..\lease.pdf`, "lease.pdf"},
+		{"договор №1.pdf", "договор_№1.pdf"},
+		{"***", "file"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := SafeFileName(tt.name); got != tt.want {
+				t.Fatalf("SafeFileName(%q) = %q, want %q", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSafeFileNameTruncatesWithoutSplittingUTF8(t *testing.T) {
+	got := SafeFileName(strings.Repeat("я", 81) + ".pdf")
+	if !utf8.ValidString(got) {
+		t.Fatalf("SafeFileName returned invalid UTF-8: %q", got)
+	}
+	if n := utf8.RuneCountInString(got); n != 80 {
+		t.Fatalf("SafeFileName returned %d runes, want 80", n)
 	}
 }
