@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ailina/rental-assistant/pkg/money"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -98,8 +99,8 @@ func TestRepositoryExcludesSettledPlansFromDebtAndUpcoming(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OverdueTotal: %v", err)
 	}
-	if amount != 100 || count != 1 {
-		t.Fatalf("overdue total = %.2f / %d, want 100.00 / 1", amount, count)
+	if amount != money.MustMajor("100") || count != 1 {
+		t.Fatalf("overdue total = %s / %d, want 100.00 / 1", amount, count)
 	}
 	overdue, err := repo.Overdue(ctx, userID, 10)
 	if err != nil {

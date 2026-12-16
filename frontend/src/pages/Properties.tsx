@@ -3,17 +3,19 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { api } from '../api';
-import { Button, Card, Empty, ErrorNote, Field, Input, Modal, PageHeader, Spinner, Textarea } from '../components/ui';
-import { date, num } from '../format';
-import type { Property } from '../types';
+import { Button, Card, Empty, ErrorNote, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '../components/ui';
+import { currencySymbol, date, num } from '../format';
+import type { Currency, Property } from '../types';
 
 interface FormState {
   address: string;
+  name: string;
   area: string;
+  currency: Currency;
   description: string;
 }
 
-const emptyForm: FormState = { address: '', area: '', description: '' };
+const emptyForm: FormState = { address: '', name: '', area: '', currency: 'RUB', description: '' };
 
 export default function Properties() {
   const [items, setItems] = useState<Property[]>([]);
@@ -50,7 +52,9 @@ export default function Properties() {
     setEditing(property);
     setForm({
       address: property.address,
+      name: property.name ?? '',
       area: String(property.area || ''),
+      currency: property.currency ?? 'RUB',
       description: property.description ?? '',
     });
     setOpen(true);
@@ -71,7 +75,13 @@ export default function Properties() {
       return;
     }
     try {
-      const payload = { address: form.address.trim(), area, description: form.description.trim() };
+      const payload = {
+        address: form.address.trim(),
+        name: form.name.trim(),
+        area,
+        currency: form.currency,
+        description: form.description.trim(),
+      };
       if (editing) {
         await api.properties.update(editing.id, payload);
       } else {
@@ -125,6 +135,7 @@ export default function Properties() {
                 <tr>
                   <th>Адрес</th>
                   <th className="num">Площадь, м²</th>
+                  <th>Валюта</th>
                   <th>Описание</th>
                   <th>Добавлена</th>
                   <th className="actions">Действия</th>
@@ -135,10 +146,12 @@ export default function Properties() {
                   <tr key={property.id}>
                     <td>
                       <Link className="row-link" to={`/properties/${property.id}`}>
-                        {property.address}
+                        {property.name || property.address}
                       </Link>
+                      {property.name ? <div className="muted">{property.address}</div> : null}
                     </td>
                     <td className="num">{num(property.area)}</td>
+                    <td>{currencySymbol(property.currency)}</td>
                     <td className="muted">{property.description || '—'}</td>
                     <td className="muted">{date(property.created_at)}</td>
                     <td className="actions">
@@ -181,6 +194,13 @@ export default function Properties() {
               required
             />
           </Field>
+          <Field label="Название" hint="Необязательно — короткое имя, например «Двушка на Тверской»">
+            <Input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="Двушка на Тверской"
+            />
+          </Field>
           <Field label="Площадь, м²">
             <Input
               value={form.area}
@@ -189,6 +209,16 @@ export default function Properties() {
               placeholder="54,5"
               required
             />
+          </Field>
+          <Field label="Валюта аренды">
+            <Select
+              value={form.currency}
+              onChange={(e) => setForm({ ...form, currency: e.target.value as Currency })}
+            >
+              <option value="RUB">₽ — рубль</option>
+              <option value="USD">$ — доллар США</option>
+              <option value="EUR">€ — евро</option>
+            </Select>
           </Field>
           <Field label="Описание" hint="Этаж, особенности, что важно помнить">
             <Textarea

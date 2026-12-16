@@ -19,8 +19,7 @@ const (
 
 type store interface {
 	Counts(ctx context.Context, userID string) (Counters, error)
-	MonthMoney(ctx context.Context, userID string) (Money, error)
-	OverdueTotal(ctx context.Context, userID string) (float64, int, error)
+	MoneyByCurrency(ctx context.Context, userID string) ([]CurrencyMoney, error)
 	Upcoming(ctx context.Context, userID string, days, limit int) ([]payments.Payment, error)
 	Overdue(ctx context.Context, userID string, limit int) ([]payments.Payment, error)
 	Recent(ctx context.Context, userID string, limit int) ([]payments.Payment, error)
@@ -52,18 +51,17 @@ func (s *Service) Summary(ctx context.Context, userID string) (Summary, error) {
 	}
 	out.Counters = counts
 
-	money, err := s.repo.MonthMoney(ctx, userID)
+	byCurrency, err := s.repo.MoneyByCurrency(ctx, userID)
 	if err != nil {
 		return out, err
 	}
-	out.Money = money
-
-	overdueAmount, overdueCount, err := s.repo.OverdueTotal(ctx, userID)
-	if err != nil {
-		return out, err
+	out.ByCurrency = byCurrency
+	for _, m := range byCurrency {
+		out.MonthIncome += m.MonthIncome
+		out.MonthExpenses += m.MonthExpenses
+		out.OverdueAmount += m.OverdueAmount
 	}
-	out.OverdueAmount = overdueAmount
-	out.OverdueCount = overdueCount
+	out.MonthProfit = out.MonthIncome - out.MonthExpenses
 
 	if out.Upcoming, err = s.repo.Upcoming(ctx, userID, upcomingDays, upcomingLimit); err != nil {
 		return out, err

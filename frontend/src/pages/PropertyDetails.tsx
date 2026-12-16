@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { api } from '../api';
 import { Button, Card, Empty, ErrorNote, PageHeader, Spinner, StatusBadge, label } from '../components/ui';
-import { date, fileSize, money, num } from '../format';
+import { currencySymbol, date, fileSize, money, num } from '../format';
 import type { Contract, DocumentItem, Meter, Payment, Property } from '../types';
 
 export default function PropertyDetails() {
@@ -64,7 +64,7 @@ export default function PropertyDetails() {
   return (
     <>
       <PageHeader
-        title={property?.address ?? 'Квартира'}
+        title={property?.name || property?.address || 'Квартира'}
         subtitle={
           <Link to="/properties" className="muted">
             ← Все квартиры
@@ -87,9 +87,23 @@ export default function PropertyDetails() {
       {property ? (
         <Card>
           <dl className="details-grid">
+            {property.name ? (
+              <div className="detail">
+                <dt>Название</dt>
+                <dd>{property.name}</dd>
+              </div>
+            ) : null}
+            <div className="detail">
+              <dt>Адрес</dt>
+              <dd>{property.address}</dd>
+            </div>
             <div className="detail">
               <dt>Площадь</dt>
               <dd>{num(property.area)} м²</dd>
+            </div>
+            <div className="detail">
+              <dt>Валюта аренды</dt>
+              <dd>{currencySymbol(property.currency)} ({property.currency})</dd>
             </div>
             <div className="detail">
               <dt>Действующих договоров</dt>
@@ -97,7 +111,7 @@ export default function PropertyDetails() {
             </div>
             <div className="detail">
               <dt>Оплачено аренды</dt>
-              <dd>{money(rentIncome)}</dd>
+              <dd>{money(rentIncome, property.currency)}</dd>
             </div>
             <div className="detail">
               <dt>Арендаторы</dt>
@@ -143,7 +157,7 @@ export default function PropertyDetails() {
                     <td className="mono">
                       {date(c.start_date)} — {date(c.end_date)}
                     </td>
-                    <td className="num">{money(c.rent_amount)}</td>
+                    <td className="num">{money(c.rent_amount, c.currency)}</td>
                     <td>
                       <StatusBadge value={c.status} />
                     </td>
@@ -169,7 +183,7 @@ export default function PropertyDetails() {
                       {date(p.payment_date)} · {label(p.status)}
                     </div>
                   </div>
-                  <span className="list-amount">{money(p.amount)}</span>
+                  <span className="list-amount">{money(p.amount, p.currency)}</span>
                 </div>
               ))}
             </div>

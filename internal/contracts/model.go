@@ -7,6 +7,7 @@ import (
 
 	"github.com/ailina/rental-assistant/pkg/apperr"
 	"github.com/ailina/rental-assistant/pkg/ids"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 // Статусы договора.
@@ -22,29 +23,30 @@ const DateLayout = "2006-01-02"
 
 // Contract — договор аренды с подписями объекта и арендатора для интерфейса.
 type Contract struct {
-	ID              string    `json:"id"`
-	PropertyID      string    `json:"property_id"`
-	TenantID        string    `json:"tenant_id"`
-	PropertyAddress string    `json:"property_address"`
-	TenantName      string    `json:"tenant_name"`
-	StartDate       string    `json:"start_date"`
-	EndDate         string    `json:"end_date"`
-	RentAmount      float64   `json:"rent_amount"`
-	Deposit         float64   `json:"deposit"`
-	Status          string    `json:"status"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              string       `json:"id"`
+	PropertyID      string       `json:"property_id"`
+	TenantID        string       `json:"tenant_id"`
+	PropertyAddress string       `json:"property_address"`
+	Currency        string       `json:"currency"`
+	TenantName      string       `json:"tenant_name"`
+	StartDate       string       `json:"start_date"`
+	EndDate         string       `json:"end_date"`
+	RentAmount      money.Amount `json:"rent_amount"`
+	Deposit         money.Amount `json:"deposit"`
+	Status          string       `json:"status"`
+	CreatedAt       time.Time    `json:"created_at"`
+	UpdatedAt       time.Time    `json:"updated_at"`
 }
 
 // Input — данные создания и обновления договора.
 type Input struct {
-	PropertyID string  `json:"property_id"`
-	TenantID   string  `json:"tenant_id"`
-	StartDate  string  `json:"start_date"`
-	EndDate    string  `json:"end_date"`
-	RentAmount float64 `json:"rent_amount"`
-	Deposit    float64 `json:"deposit"`
-	Status     string  `json:"status"`
+	PropertyID string       `json:"property_id"`
+	TenantID   string       `json:"tenant_id"`
+	StartDate  string       `json:"start_date"`
+	EndDate    string       `json:"end_date"`
+	RentAmount money.Amount `json:"rent_amount"`
+	Deposit    money.Amount `json:"deposit"`
+	Status     string       `json:"status"`
 }
 
 // Normalize приводит строки к каноническому виду и подставляет статус по умолчанию.

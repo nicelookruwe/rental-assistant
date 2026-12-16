@@ -1,4 +1,4 @@
-﻿.lp-root {
+.lp-root {
   --lp-bg: #f7f8fc;
   --lp-surface: #fff;
   --lp-white: #fff;
@@ -8,6 +8,11 @@
   --lp-accent-soft: #e9ecff;
   --lp-success: #087443;
   --lp-success-soft: #e9f8ef;
+  --lp-warning: #b54708;
+  --lp-warning-soft: #fff4e0;
+  --lp-danger: #d92d20;
+  --lp-danger-soft: #fdecea;
+  --lp-danger-strong: #b42318;
   --lp-neutral-soft: #eef0f4;
   --lp-glass-border: rgba(255, 255, 255, .72);
   --lp-glass-surface: rgba(255, 255, 255, .76);

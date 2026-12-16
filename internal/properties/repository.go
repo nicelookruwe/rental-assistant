@@ -21,7 +21,7 @@ type Repository struct {
 // NewRepository создаёт репозиторий квартир.
 func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
-const columns = `id, user_id, address, area, description, created_at, updated_at`
+const columns = `id, user_id, address, name, area, currency, description, created_at, updated_at`
 
 // List возвращает квартиры пользователя, новые сверху.
 func (r *Repository) List(ctx context.Context, userID string) ([]Property, error) {
@@ -35,7 +35,7 @@ func (r *Repository) List(ctx context.Context, userID string) ([]Property, error
 	items := make([]Property, 0, 8)
 	for rows.Next() {
 		var p Property
-		if err := rows.Scan(&p.ID, &p.UserID, &p.Address, &p.Area, &p.Description, &p.CreatedAt, &p.UpdatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.UserID, &p.Address, &p.Name, &p.Area, &p.Currency, &p.Description, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("properties.List scan: %w", err)
 		}
 		items = append(items, p)
@@ -48,7 +48,7 @@ func (r *Repository) Get(ctx context.Context, userID, id string) (Property, erro
 	var p Property
 	err := r.pool.QueryRow(ctx,
 		`SELECT `+columns+` FROM properties WHERE id = $1 AND user_id = $2`, id, userID).
-		Scan(&p.ID, &p.UserID, &p.Address, &p.Area, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+		Scan(&p.ID, &p.UserID, &p.Address, &p.Name, &p.Area, &p.Currency, &p.Description, &p.CreatedAt, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Property{}, apperr.NotFound("квартира")
 	}
@@ -62,9 +62,10 @@ func (r *Repository) Get(ctx context.Context, userID, id string) (Property, erro
 func (r *Repository) Create(ctx context.Context, userID string, in Input) (Property, error) {
 	var p Property
 	err := r.pool.QueryRow(ctx,
-		`INSERT INTO properties (user_id, address, area, description) VALUES ($1, $2, $3, $4)
-		 RETURNING `+columns, userID, in.Address, in.Area, in.Description).
-		Scan(&p.ID, &p.UserID, &p.Address, &p.Area, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+		`INSERT INTO properties (user_id, address, name, area, currency, description)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 RETURNING `+columns, userID, in.Address, in.Name, in.Area, in.Currency, in.Description).
+		Scan(&p.ID, &p.UserID, &p.Address, &p.Name, &p.Area, &p.Currency, &p.Description, &p.CreatedAt, &p.UpdatedAt)
 	if err != nil {
 		return Property{}, fmt.Errorf("properties.Create: %w", err)
 	}
@@ -75,10 +76,10 @@ func (r *Repository) Create(ctx context.Context, userID string, in Input) (Prope
 func (r *Repository) Update(ctx context.Context, userID, id string, in Input) (Property, error) {
 	var p Property
 	err := r.pool.QueryRow(ctx,
-		`UPDATE properties SET address = $3, area = $4, description = $5
+		`UPDATE properties SET address = $3, name = $4, area = $5, currency = $6, description = $7
 		 WHERE id = $1 AND user_id = $2
-		 RETURNING `+columns, id, userID, in.Address, in.Area, in.Description).
-		Scan(&p.ID, &p.UserID, &p.Address, &p.Area, &p.Description, &p.CreatedAt, &p.UpdatedAt)
+		 RETURNING `+columns, id, userID, in.Address, in.Name, in.Area, in.Currency, in.Description).
+		Scan(&p.ID, &p.UserID, &p.Address, &p.Name, &p.Area, &p.Currency, &p.Description, &p.CreatedAt, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Property{}, apperr.NotFound("квартира")
 	}

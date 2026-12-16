@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { api } from '../api';
-import { Card, Button, Empty, ErrorNote, PageHeader, Spinner, Stat, StatusBadge, label } from '../components/ui';
-import { date, money, monthLabel, num } from '../format';
-import type { Notification, Summary } from '../types';
+import { Card, Button, Empty, ErrorNote, PageHeader, Select, Spinner, Stat, StatusBadge, label } from '../components/ui';
+import { date, money, moneyBreakdown, monthLabel, num } from '../format';
+import type { Currency, Notification, Summary } from '../types';
 
 export default function Dashboard() {
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -12,6 +12,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [chartCurrency, setChartCurrency] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +59,16 @@ export default function Dashboard() {
 
   if (loading) return <Spinner />;
 
+  const byCurrency = summary?.by_currency ?? [];
+  const moneyParts = (field: 'month_income' | 'month_expenses' | 'overdue_amount') =>
+    byCurrency.length > 0
+      ? byCurrency.map((c) => ({ currency: c.currency, amount: c[field] }))
+      : [{ currency: 'RUB', amount: summary?.[field] ?? 0 }];
+  const chartCurrencies = summary ? Array.from(new Set(summary.monthly.map((p) => p.currency))) : [];
+  const activeChartCurrency: Currency =
+    chartCurrencies.find((code) => code === chartCurrency) ?? chartCurrencies[0] ?? 'RUB';
+  const chartPoints = summary?.monthly.filter((p) => p.currency === activeChartCurrency) ?? [];
+
   return (
     <>
       <PageHeader
@@ -86,10 +97,15 @@ export default function Dashboard() {
               value={num(summary.active_contracts)}
               hint={`Истекают в 30 дней: ${num(summary.contracts_ending_soon)}`}
             />
-            <Stat label="Доход за месяц" value={money(summary.month_income)} hint={`Расходы ${money(summary.month_expenses)}`} tone="success" />
+            <Stat
+              label="Доход за месяц"
+              value={moneyBreakdown(moneyParts('month_income'))}
+              hint={`Расходы ${moneyBreakdown(moneyParts('month_expenses'))}`}
+              tone="success"
+            />
             <Stat
               label="Просрочено"
-              value={money(summary.overdue_amount)}
+              value={moneyBreakdown(moneyParts('overdue_amount'))}
               hint={`${num(summary.overdue_count)} платежей`}
               tone={summary.overdue_count > 0 ? 'danger' : 'default'}
             />
@@ -110,7 +126,7 @@ export default function Dashboard() {
                           {p.tenant_name ? ` · ${p.tenant_name}` : ''}
                         </div>
                       </div>
-                      <span className="list-amount">{money(p.amount)}</span>
+                      <span className="list-amount">{money(p.amount, p.currency)}</span>
                     </div>
                   ))}
                 </div>
@@ -131,7 +147,7 @@ export default function Dashboard() {
                         </div>
                       </div>
                       <span className="list-amount" style={{ color: 'var(--danger)' }}>
-                        {money(p.amount)}
+                        {money(p.amount, p.currency)}
                       </span>
                     </div>
                   ))}
@@ -163,7 +179,7 @@ export default function Dashboard() {
                         <td>{p.property_address || '—'}</td>
                         <td>{label(p.type)}</td>
                         <td className="muted">{p.description || '—'}</td>
-                        <td className="num">{money(p.amount)}</td>
+                        <td className="num">{money(p.amount, p.currency)}</td>
                         <td>
                           <StatusBadge value={p.status} />
                         </td>
@@ -176,15 +192,33 @@ export default function Dashboard() {
           </Card>
 
           <div className="grid-2">
-            <Card title="Доходы и расходы" subtitle="Последние 6 месяцев">
-              {summary.monthly.length === 0 ? (
+            <Card
+              title="Доходы и расходы"
+              subtitle={`Последние 6 месяцев${chartCurrencies.length > 1 ? ` · ${activeChartCurrency}` : ''}`}
+              actions={
+                chartCurrencies.length > 1 ? (
+                  <Select
+                    value={activeChartCurrency}
+                    onChange={(e) => setChartCurrency(e.target.value)}
+                    aria-label="Валюта графика"
+                  >
+                    {chartCurrencies.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </Select>
+                ) : undefined
+              }
+            >
+              {chartPoints.length === 0 ? (
                 <Empty title="Данных для графика пока нет" />
               ) : (
                 <>
                   <div className="bars">
-                    {summary.monthly.map((point) => {
+                    {chartPoints.map((point) => {
                       const max = Math.max(
-                        ...summary.monthly.flatMap((m) => [m.income, m.expenses]),
+                        ...chartPoints.flatMap((m) => [m.income, m.expenses]),
                         1,
                       );
                       return (
@@ -193,12 +227,12 @@ export default function Dashboard() {
                             <div
                               className="bar"
                               style={{ height: `${Math.max((point.income / max) * 100, 1)}%` }}
-                              title={`Доход: ${money(point.income)}`}
+                              title={`Доход: ${money(point.income, point.currency)}`}
                             />
                             <div
                               className="bar expenses"
                               style={{ height: `${Math.max((point.expenses / max) * 100, 1)}%` }}
-                              title={`Расходы: ${money(point.expenses)}`}
+                              title={`Расходы: ${money(point.expenses, point.currency)}`}
                             />
                           </div>
                           <span className="bar-label">{monthLabel(point.month)}</span>
@@ -227,7 +261,7 @@ export default function Dashboard() {
                           {c.tenant_name} · до {date(c.end_date)}
                         </div>
                       </div>
-                      <span className="list-amount">{money(c.rent_amount)}</span>
+                      <span className="list-amount">{money(c.rent_amount, c.currency)}</span>
                     </div>
                   ))}
                 </div>

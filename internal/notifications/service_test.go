@@ -7,6 +7,7 @@ import (
 
 	"github.com/ailina/rental-assistant/internal/contracts"
 	"github.com/ailina/rental-assistant/internal/payments"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 type fakeStore struct {
@@ -57,7 +58,7 @@ func newService(store *fakeStore) *Service {
 	return NewService(store, fakePayments{items: []payments.Payment{{
 		ID:              "pay-1",
 		Type:            payments.TypeRent,
-		Amount:          45000,
+		Amount:          money.MustMajor("45000"),
 		PaymentDate:     "2026-11-25",
 		PropertyAddress: "Тверская 12, кв. 5",
 		TenantName:      "Петров П. П.",
@@ -104,7 +105,7 @@ func TestGenerateDoesNotDuplicate(t *testing.T) {
 func TestPaymentMessageIsReadable(t *testing.T) {
 	msg := PaymentMessage(payments.Payment{
 		Type:            payments.TypeUtility,
-		Amount:          15234.5,
+		Amount:          money.MustMajor("15234.50"),
 		PaymentDate:     "2026-11-20",
 		PropertyAddress: "Тверская 12",
 	})

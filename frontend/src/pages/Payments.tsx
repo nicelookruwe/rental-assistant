@@ -17,7 +17,7 @@ import {
   StatusBadge,
   label,
 } from '../components/ui';
-import { date, money } from '../format';
+import { currencySymbol, date, groupByCurrency, money, moneyBreakdown } from '../format';
 import type { Contract, Payment, PaymentType } from '../types';
 
 interface FormState {
@@ -91,16 +91,17 @@ export default function Payments() {
   }, []);
 
   const totals = useMemo(() => {
-    return items.reduce(
-      (acc, p) => {
-        if (p.status === 'paid') acc.paid += Number(p.amount);
-        if (p.status === 'pending') acc.pending += Number(p.amount);
-        if (p.status === 'overdue') acc.overdue += Number(p.amount);
-        return acc;
-      },
-      { paid: 0, pending: 0, overdue: 0 },
-    );
+    const group = (status: Payment['status']) =>
+      groupByCurrency(
+        items.filter((p) => p.status === status),
+        (p) => Number(p.amount),
+        (p) => p.currency,
+      );
+    return { paid: group('paid'), pending: group('pending'), overdue: group('overdue') };
   }, [items]);
+
+  const overdueCount = useMemo(() => items.filter((p) => p.status === 'overdue').length, [items]);
+  const formCurrency = contracts.find((c) => c.id === form.contract_id)?.currency ?? 'RUB';
 
   function startCreate() {
     setForm(emptyForm(contracts.find((c) => c.status === 'active')?.id ?? contracts[0]?.id ?? ''));
@@ -179,9 +180,13 @@ export default function Payments() {
       <ErrorNote error={error} />
 
       <div className="stats">
-        <Stat label="Оплачено" value={money(totals.paid)} tone="success" />
-        <Stat label="Ожидается" value={money(totals.pending)} />
-        <Stat label="Просрочено" value={money(totals.overdue)} tone={totals.overdue > 0 ? 'danger' : 'default'} />
+        <Stat label="Оплачено" value={moneyBreakdown(totals.paid)} tone="success" />
+        <Stat label="Ожидается" value={moneyBreakdown(totals.pending)} />
+        <Stat
+          label="Просрочено"
+          value={moneyBreakdown(totals.overdue)}
+          tone={overdueCount > 0 ? 'danger' : 'default'}
+        />
         <Stat label="Записей" value={items.length} hint="История не перезаписывается" />
       </div>
 
@@ -250,7 +255,7 @@ export default function Payments() {
                     <td>{payment.tenant_name || '—'}</td>
                     <td>{label(payment.type)}</td>
                     <td className="muted">{payment.description || '—'}</td>
-                    <td className="num">{money(payment.amount)}</td>
+                    <td className="num">{money(payment.amount, payment.currency)}</td>
                     <td>
                       <StatusBadge value={payment.status} />
                     </td>
@@ -306,7 +311,7 @@ export default function Payments() {
             </Select>
           </Field>
           <div className="form-row">
-            <Field label="Сумма, ₽">
+            <Field label={`Сумма, ${currencySymbol(formCurrency)}`}>
               <Input
                 value={form.amount}
                 onChange={(e) => setForm({ ...form, amount: e.target.value })}
@@ -386,7 +391,7 @@ export default function Payments() {
                 required
               />
             </Field>
-            <Field label="Сумма, ₽">
+            <Field label={`Сумма, ${currencySymbol(settling?.currency)}`}>
               <Input
                 value={settleAmount}
                 onChange={(e) => setSettleAmount(e.target.value)}

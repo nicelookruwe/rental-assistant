@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ailina/rental-assistant/internal/payments"
+	"github.com/ailina/rental-assistant/pkg/money"
 )
 
 // Repository — агрегаты по данным пользователя.
@@ -67,7 +68,7 @@ func (r *Repository) MonthMoney(ctx context.Context, userID string) (Money, erro
 }
 
 // OverdueTotal суммирует неоплаченные платежи с прошедшей датой.
-func (r *Repository) OverdueTotal(ctx context.Context, userID string) (amount float64, count int, err error) {
+func (r *Repository) OverdueTotal(ctx context.Context, userID string) (amount money.Amount, count int, err error) {
 	const q = `
 		SELECT COALESCE(SUM(pm.amount), 0), count(*)
 		FROM payments pm
@@ -82,7 +83,50 @@ func (r *Repository) OverdueTotal(ctx context.Context, userID string) (amount fl
 	return amount, count, nil
 }
 
-const paymentColumns = `pm.id, pm.contract_id, pr.address, t.name, pm.amount,
+// MoneyByCurrency возвращает доходы, расходы и просрочку текущего месяца
+// в разрезе валюты квартиры. Суммы в разных валютах не смешиваются.
+func (r *Repository) MoneyByCurrency(ctx context.Context, userID string) ([]CurrencyMoney, error) {
+	const q = `
+		SELECT p.currency,
+		  COALESCE(SUM(pm.amount) FILTER (
+		     WHERE pm.status = 'paid'
+		       AND pm.payment_date >= date_trunc('month', CURRENT_DATE)
+		       AND pm.payment_date < date_trunc('month', CURRENT_DATE) + interval '1 month'
+		       AND pm.type IN ('rent', 'deposit', 'other')), 0),
+		  COALESCE(SUM(pm.amount) FILTER (
+		     WHERE pm.status = 'paid'
+		       AND pm.payment_date >= date_trunc('month', CURRENT_DATE)
+		       AND pm.payment_date < date_trunc('month', CURRENT_DATE) + interval '1 month'
+		       AND pm.type IN ('utility', 'repair')), 0),
+		  COALESCE(SUM(pm.amount) FILTER (
+		     WHERE pm.status IN ('pending', 'overdue')
+		       AND pm.payment_date < CURRENT_DATE` + unsettledPayment + `), 0)
+		FROM properties p
+		LEFT JOIN contracts c ON c.property_id = p.id
+		LEFT JOIN payments pm ON pm.contract_id = c.id
+		WHERE p.user_id = $1
+		GROUP BY p.currency
+		ORDER BY p.currency`
+
+	rows, err := r.pool.Query(ctx, q, userID)
+	if err != nil {
+		return nil, fmt.Errorf("reports.MoneyByCurrency: %w", err)
+	}
+	defer rows.Close()
+
+	items := make([]CurrencyMoney, 0, 3)
+	for rows.Next() {
+		var m CurrencyMoney
+		if err := rows.Scan(&m.Currency, &m.MonthIncome, &m.MonthExpenses, &m.OverdueAmount); err != nil {
+			return nil, fmt.Errorf("reports.MoneyByCurrency scan: %w", err)
+		}
+		m.MonthProfit = m.MonthIncome - m.MonthExpenses
+		items = append(items, m)
+	}
+	return items, rows.Err()
+}
+
+const paymentColumns = `pm.id, pm.contract_id, pr.address, pr.currency, t.name, pm.amount,
 	to_char(pm.payment_date, 'YYYY-MM-DD'), pm.type, pm.status, pm.description, pm.parent_id, pm.created_at`
 
 const paymentJoin = `
@@ -120,7 +164,8 @@ func (r *Repository) Recent(ctx context.Context, userID string, limit int) ([]pa
 	return r.paymentList(ctx, q, userID, limit)
 }
 
-// Monthly возвращает доходы и расходы за последние months месяцев.
+// Monthly возвращает доходы и расходы за последние months месяцев в разрезе
+// валюты квартиры: по одному ряду на каждую пару «месяц + валюта».
 func (r *Repository) Monthly(ctx context.Context, userID string, months int) ([]MonthPoint, error) {
 	const q = `
 		WITH span AS (
@@ -128,20 +173,25 @@ func (r *Repository) Monthly(ctx context.Context, userID string, months int) ([]
 		           date_trunc('month', CURRENT_DATE) - make_interval(months => $2::int - 1),
 		           date_trunc('month', CURRENT_DATE),
 		           interval '1 month') AS month
+		), currencies AS (
+		  SELECT DISTINCT currency FROM properties WHERE user_id = $1
 		)
-		SELECT to_char(s.month, 'YYYY-MM'),
-		       COALESCE(SUM(pm.amount) FILTER (WHERE pm.type IN ('rent', 'deposit', 'other')), 0),
-		       COALESCE(SUM(pm.amount) FILTER (WHERE pm.type IN ('utility', 'repair')), 0)
+		SELECT to_char(s.month, 'YYYY-MM'), cur.currency,
+		       COALESCE(SUM(pay.amount) FILTER (WHERE pay.type IN ('rent', 'deposit', 'other')), 0),
+		       COALESCE(SUM(pay.amount) FILTER (WHERE pay.type IN ('utility', 'repair')), 0)
 		FROM span s
-		LEFT JOIN payments pm ON pm.status = 'paid'
-		     AND pm.payment_date >= s.month
-		     AND pm.payment_date < s.month + interval '1 month'
-		     AND pm.contract_id IN (
-		         SELECT c.id FROM contracts c
-		         JOIN properties p ON p.id = c.property_id
-		         WHERE p.user_id = $1)
-		GROUP BY s.month
-		ORDER BY s.month`
+		CROSS JOIN currencies cur
+		LEFT JOIN (
+		  SELECT pm.amount, pm.type, pm.payment_date, pr.currency
+		  FROM payments pm
+		  JOIN contracts c ON c.id = pm.contract_id
+		  JOIN properties pr ON pr.id = c.property_id
+		  WHERE pr.user_id = $1 AND pm.status = 'paid'
+		) pay ON pay.currency = cur.currency
+		     AND pay.payment_date >= s.month
+		     AND pay.payment_date < s.month + interval '1 month'
+		GROUP BY s.month, cur.currency
+		ORDER BY s.month, cur.currency`
 
 	rows, err := r.pool.Query(ctx, q, userID, months)
 	if err != nil {
@@ -152,7 +202,7 @@ func (r *Repository) Monthly(ctx context.Context, userID string, months int) ([]
 	points := make([]MonthPoint, 0, months)
 	for rows.Next() {
 		var p MonthPoint
-		if err := rows.Scan(&p.Month, &p.Income, &p.Expenses); err != nil {
+		if err := rows.Scan(&p.Month, &p.Currency, &p.Income, &p.Expenses); err != nil {
 			return nil, fmt.Errorf("reports.Monthly scan: %w", err)
 		}
 		points = append(points, p)
@@ -170,7 +220,7 @@ func (r *Repository) paymentList(ctx context.Context, q, userID string, args ...
 	items := make([]payments.Payment, 0, 8)
 	for rows.Next() {
 		var p payments.Payment
-		if err := rows.Scan(&p.ID, &p.ContractID, &p.PropertyAddress, &p.TenantName, &p.Amount,
+		if err := rows.Scan(&p.ID, &p.ContractID, &p.PropertyAddress, &p.Currency, &p.TenantName, &p.Amount,
 			&p.PaymentDate, &p.Type, &p.Status, &p.Description, &p.ParentID, &p.CreatedAt); err != nil {
 			return nil, fmt.Errorf("reports.payments scan: %w", err)
 		}

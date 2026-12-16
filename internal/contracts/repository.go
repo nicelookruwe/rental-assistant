@@ -23,7 +23,7 @@ func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: po
 
 const selectColumns = `
 	c.id, c.property_id, c.tenant_id,
-	p.address, t.name,
+	p.address, p.currency, t.name,
 	to_char(c.start_date, 'YYYY-MM-DD'), to_char(c.end_date, 'YYYY-MM-DD'),
 	c.rent_amount, c.deposit, c.status, c.created_at, c.updated_at`
 
@@ -34,7 +34,7 @@ const fromJoin = `
 
 func scanContract(row pgx.Row) (Contract, error) {
 	var c Contract
-	err := row.Scan(&c.ID, &c.PropertyID, &c.TenantID, &c.PropertyAddress, &c.TenantName,
+	err := row.Scan(&c.ID, &c.PropertyID, &c.TenantID, &c.PropertyAddress, &c.Currency, &c.TenantName,
 		&c.StartDate, &c.EndDate, &c.RentAmount, &c.Deposit, &c.Status, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
@@ -121,12 +121,17 @@ func (r *Repository) Update(ctx context.Context, userID, id string, in Input) (C
 		  AND EXISTS (SELECT 1 FROM properties p WHERE p.id = c.property_id AND p.user_id = $2)
 		  AND EXISTS (SELECT 1 FROM properties p WHERE p.id = $3 AND p.user_id = $2)
 		  AND EXISTS (SELECT 1 FROM tenants t WHERE t.id = $4 AND t.user_id = $2)
+		  AND NOT EXISTS (SELECT 1 FROM payments pay WHERE pay.contract_id = c.id)
 		RETURNING c.id`
 	var updated string
 	err := r.pool.QueryRow(ctx, q, id, userID, in.PropertyID, in.TenantID, in.StartDate,
 		in.EndDate, in.RentAmount, in.Deposit, in.Status).Scan(&updated)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Contract{}, apperr.NotFound("договор")
+		// Различаем отсутствующий/чужой договор и договор с финансовой историей.
+		if _, getErr := r.Get(ctx, userID, id); getErr != nil {
+			return Contract{}, getErr
+		}
+		return Contract{}, apperr.Conflict("договор с платежами нельзя изменять")
 	}
 	if err != nil {
 		return Contract{}, fmt.Errorf("contracts.Update: %w", err)

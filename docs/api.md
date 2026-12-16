@@ -80,17 +80,22 @@ Authorization: Bearer <JWT>
 {
   "id": "uuid",
   "address": "Москва, ул. Тверская, 1",
+  "name": "Тверская",
   "area": 54.5,
+  "currency": "RUB",
   "description": "2 комнаты, 5 этаж",
   "created_at": "2026-11-19T17:00:00Z",
   "updated_at": "2026-11-19T17:00:00Z"
 }
 ```
 
+`name` — необязательное название квартиры; `currency` — валюта аренды: `RUB` | `USD` | `EUR`,
+по умолчанию `RUB`. Валюта влияет на суммы в договорах, платежах и отчётах этой квартиры.
+
 | Метод и путь | Тело | Ответ | Ошибки |
 |--------------|------|-------|--------|
 | `GET /api/properties` | — | `200` `{items,count}` | `401` |
-| `POST /api/properties` | `{address, area, description?}` | `201` объект | `422` адрес пуст, `area ≤ 0`, `400` |
+| `POST /api/properties` | `{address, name?, area, currency?, description?}` | `201` объект | `422` адрес пуст, `area ≤ 0`, неизвестная валюта, `400` |
 | `GET /api/properties/{id}` | — | `200` объект | `404`, `401` |
 | `PUT /api/properties/{id}` | те же поля | `200` объект | `404`, `422`, `401` |
 | `DELETE /api/properties/{id}` | — | `204` | `404`, `409` если есть договоры, `401` |
@@ -98,7 +103,7 @@ Authorization: Bearer <JWT>
 ```bash
 curl -X POST http://localhost:8080/api/properties \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"address":"Москва, ул. Тверская, 1","area":54.5,"description":"2 комнаты"}'
+  -d '{"address":"Москва, ул. Тверская, 1","name":"Тверская","area":54.5,"currency":"RUB","description":"2 комнаты"}'
 ```
 
 ---
@@ -128,6 +133,7 @@ curl -X POST http://localhost:8080/api/properties \
   "property_id": "uuid",
   "tenant_id": "uuid",
   "property_address": "Москва, ул. Тверская, 1",
+  "currency": "RUB",
   "tenant_name": "Иванов Иван Иванович",
   "start_date": "2026-01-01",
   "end_date": "2026-12-31",
@@ -160,6 +166,7 @@ curl -X POST http://localhost:8080/api/properties \
   "id": "uuid",
   "contract_id": "uuid",
   "property_address": "Москва, ул. Тверская, 1",
+  "currency": "RUB",
   "tenant_name": "Иванов Иван Иванович",
   "amount": 45000,
   "payment_date": "2026-11-10",
@@ -278,8 +285,11 @@ curl -X POST http://localhost:8080/api/documents -H "Authorization: Bearer $TOKE
 | `POST /api/notifications/{id}/read` | — | `200` объект со `status: read` | `404` |
 
 Генерация создаёт напоминания о платежах со сроком в ближайшие 7 дней и договорах, истекающих
-в ближайшие 30 дней. Повторный вызов дублей не создаёт (`dedupe_key` = `payment:<id>` /
+в ближайшие 15 дней. Повторный вызов дублей не создаёт (`dedupe_key` = `payment:<id>` /
 `contract:<id>`), поэтому `created: 0` — нормальный ответ.
+
+`GET /api/notifications` также запускает идемпотентную генерацию перед чтением списка, поэтому
+интерфейсу не требуется отдельно вызывать `/generate`.
 
 ---
 
@@ -300,16 +310,22 @@ curl -X POST http://localhost:8080/api/documents -H "Authorization: Bearer $TOKE
   "month_expenses": 3200,
   "month_profit": 86800,
   "overdue_amount": 3200,
+  "by_currency": [
+    { "currency": "RUB", "month_income": 90000, "month_expenses": 3200,
+      "month_profit": 86800, "overdue_amount": 3200 }
+  ],
   "upcoming_payments": [ /* платежи со сроком в ближайшие 7 дней */ ],
   "overdue_payments": [ /* просроченные */ ],
   "recent_operations": [ /* последние 10 платежей */ ],
   "contracts_ending_soon_list": [ /* договоры, истекающие в 30 дней */ ],
-  "monthly": [ { "month": "2026-09", "income": 45000, "expenses": 0 } ]
+  "monthly": [ { "month": "2026-09", "currency": "RUB", "income": 45000, "expenses": 0 } ]
 }
 ```
 
 `month_income` — сумма фактических оплат (`paid`) за текущий календарный месяц; `month_expenses` —
-коммунальные и прочие расходы за тот же период; `monthly` — последние 6 месяцев.
+коммунальные и прочие расходы за тот же период. `by_currency` — те же показатели в разрезе валюты
+квартир (суммы в разных валютах не смешиваются; поля верхнего уровня — простая сумма для обратной
+совместимости). `monthly` — последние 6 месяцев, по одной записи на каждую пару «месяц + валюта».
 
 ---
 

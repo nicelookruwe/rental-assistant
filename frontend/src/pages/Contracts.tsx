@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 
 import { api } from '../api';
 import { Button, Card, Empty, ErrorNote, Field, Input, Modal, PageHeader, Select, Spinner, StatusBadge } from '../components/ui';
-import { date, money } from '../format';
+import { currencySymbol, date, groupByCurrency, money, moneyBreakdown } from '../format';
 import type { Contract, ContractInput, ContractStatus, Property, Tenant } from '../types';
 
 interface FormState {
@@ -157,9 +157,16 @@ export default function Contracts() {
   }
 
   const totalRent = useMemo(
-    () => items.filter((c) => c.status === 'active').reduce((sum, c) => sum + Number(c.rent_amount), 0),
+    () =>
+      groupByCurrency(
+        items.filter((c) => c.status === 'active'),
+        (c) => Number(c.rent_amount),
+        (c) => c.currency,
+      ),
     [items],
   );
+
+  const formCurrency = properties.find((p) => p.id === form.property_id)?.currency ?? 'RUB';
 
   return (
     <>
@@ -173,7 +180,7 @@ export default function Contracts() {
 
       <Card
         title={`Всего договоров: ${items.length}`}
-        subtitle={`Аренда по действующим: ${money(totalRent)} в месяц`}
+        subtitle={`Аренда по действующим: ${moneyBreakdown(totalRent)} в месяц`}
         actions={
           <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Фильтр по статусу">
             <option value="">Все статусы</option>
@@ -218,8 +225,8 @@ export default function Contracts() {
                     <td className="mono">
                       {date(contract.start_date)} — {date(contract.end_date)}
                     </td>
-                    <td className="num">{money(contract.rent_amount)}</td>
-                    <td className="num">{money(contract.deposit)}</td>
+                    <td className="num">{money(contract.rent_amount, contract.currency)}</td>
+                    <td className="num">{money(contract.deposit, contract.currency)}</td>
                     <td>
                       <StatusBadge value={contract.status} />
                     </td>
@@ -264,7 +271,7 @@ export default function Contracts() {
               <option value="">Выберите квартиру</option>
               {properties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.address}
+                  {p.name ? `${p.name} — ${p.address}` : p.address}
                 </option>
               ))}
             </Select>
@@ -298,7 +305,7 @@ export default function Contracts() {
             </Field>
           </div>
           <div className="form-row">
-            <Field label="Аренда в месяц, ₽">
+            <Field label={`Аренда в месяц, ${currencySymbol(formCurrency)}`}>
               <Input
                 value={form.rent_amount}
                 onChange={(e) => setForm({ ...form, rent_amount: e.target.value })}
@@ -307,7 +314,7 @@ export default function Contracts() {
                 required
               />
             </Field>
-            <Field label="Депозит, ₽">
+            <Field label={`Депозит, ${currencySymbol(formCurrency)}`}>
               <Input
                 value={form.deposit}
                 onChange={(e) => setForm({ ...form, deposit: e.target.value })}

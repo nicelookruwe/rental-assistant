@@ -2,6 +2,14 @@ package payments
 
 import "testing"
 
+func TestNormalizePaymentDefaultsToPending(t *testing.T) {
+	in := Input{}
+	in.Normalize()
+	if in.Status != StatusPending {
+		t.Fatalf("статус по умолчанию: ожидался %q, получен %q", StatusPending, in.Status)
+	}
+}
+
 func TestValidatePaymentInput(t *testing.T) {
 	base := Input{
 		ContractID:  testContract,
